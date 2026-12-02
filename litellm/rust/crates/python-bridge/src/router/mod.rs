@@ -525,9 +525,26 @@ impl RouterCoreHandle {
         }))
     }
 
-    /// Settle the io token reservation a deferred stream's attempt carried, on the tokens it
-    /// `used`: a success with no input/output split keeps it, a `failed` stream's hands it all
-    /// back; ends with `done`.
+    /// Admit a later turn of a Responses websocket open on `deployment_id`, of `input_tokens`;
+    /// ends with `done` (`reservation`: the windows its usage is charged to, if any) or `failed`
+    /// with the refusal.
+    fn admit_io_turn(&self, deployment_id: &str, input_tokens: u64) -> RouterCall {
+        let router = self.router.clone();
+        let cache = self.cache.clone();
+        let deployment_id = deployment_id.to_owned();
+        RouterCall::new(async move {
+            router
+                .admit_io_turn(&cache, &deployment_id, input_tokens)
+                .await
+                .map(|reservation| Finish::IoTurn {
+                    reservation: reservation.and_then(|r| serde_json::to_value(r).ok()),
+                })
+        })
+    }
+
+    /// Settle the io token reservation a deferred stream's attempt or a Responses websocket turn
+    /// carried, on the tokens it `used`: one with no input/output split keeps it, a `failed`
+    /// stream's hands it all back; ends with `done`.
     #[pyo3(signature = (reservation, used, failed=false))]
     fn settle_io(
         &self,
@@ -568,20 +585,6 @@ impl RouterCoreHandle {
                 .await
                 .map(|counted| Finish::SuccessCounted { counted })
         }))
-    }
-
-    /// Admit a later turn of a Responses websocket open on `deployment_id`; ends with `done`, or
-    /// `failed` with the refusal.
-    fn admit_turn(&self, deployment_id: &str) -> RouterCall {
-        let router = self.router.clone();
-        let cache = self.cache.clone();
-        let deployment_id = deployment_id.to_owned();
-        RouterCall::new(async move {
-            router
-                .admit_turn(&cache, &deployment_id)
-                .await
-                .map(|()| Finish::Counted { key: None })
-        })
     }
 
     fn settle_turn_usage(&self, deployment_id: &str, total_tokens: u64) -> RouterCall {
@@ -1250,6 +1253,13 @@ fn host_call_response(
                 .map_err(|error| PyValueError::new_err(format!("bad pre-call facts: {error}")))
         }
         HostCall::Select {
+            stage: Stage::IoTurnRoom,
+            ..
+        } => Ok(HostCallResponse::IoTurnTokens(match outcome {
+            Some(outcome) if !outcome.is_none() => Some(outcome.extract()?),
+            _ => None,
+        })),
+        HostCall::Select {
             stage: Stage::IoTokens { .. },
             ..
         } => {
@@ -1434,6 +1444,7 @@ fn cache_outcome(op: CacheOp, outcome: Option<Bound<'_, PyAny>>) -> PyResult<Cac
     match op {
         CacheOp::HealthStates
         | CacheOp::LimitUsage
+        | CacheOp::SharedLimitUsage
         | CacheOp::AddLimitUsage
         | CacheOp::AddLimitUsages => outcome
             .map(|outcome| from_py_argument::<Value>(&outcome))
@@ -1994,6 +2005,7 @@ fn host_call_items(py: Python<'_>, dict: &Bound<'_, PyDict>, call: HostCall) -> 
                     }
                     ("io_tokens", None)
                 }
+                Stage::IoTurnRoom => ("io_turn_room", None),
                 Stage::TextOnly => ("text_only", None),
                 Stage::RouteIncapable { handler } => {
                     dict.set_item("handler", handler)?;
@@ -2131,6 +2143,10 @@ fn done_items(dict: &Bound<'_, PyDict>, finish: Finish) -> PyResult<()> {
         }
         Finish::Counted { key } => dict.set_item("key", key),
         Finish::SuccessCounted { counted } => dict.set_item("counted", counted),
+        Finish::IoTurn { reservation } => dict.set_item(
+            "reservation",
+            reservation.map(|r| to_py(dict.py(), &r)).transpose()?,
+        ),
         Finish::RouterModelInfo(merged) => {
             let py = dict.py();
             match merged {

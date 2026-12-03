@@ -1417,8 +1417,8 @@ const dailyActivityQuery = (
 export const dailyActivityAggregatedCall = (
   entity: DailyActivityEntity,
   req: DailyActivityRequest,
-): Promise<DailyActivityAggregatedResponse> =>
-  fetchDailyActivityPages((page) =>
+): Promise<DailyActivityAggregatedResponse> => {
+  const fetchPage = (page?: number) =>
     apiClient.get<DailyActivityAggregatedResponse>(`/${entity}/daily/activity/aggregated`, {
       accessToken: req.accessToken,
       signal: req.signal,
@@ -1427,8 +1427,9 @@ export const dailyActivityAggregatedCall = (
         api_key_limit: req.apiKeyLimit,
         include_entity_breakdown: req.includeEntityBreakdown,
       }),
-    }),
-  );
+    });
+  return req.apiKey == null ? fetchDailyActivityPages(fetchPage) : fetchPage();
+};
 
 export const subscriptionUsageCall = (
   accessToken: string,

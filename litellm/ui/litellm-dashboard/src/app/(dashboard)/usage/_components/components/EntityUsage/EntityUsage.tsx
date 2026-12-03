@@ -253,12 +253,12 @@ const EntityUsage: React.FC<EntityUsageProps> = ({
     [api, request],
   );
   const fetchKeyDetail = useCallback(
-    (apiKey: string, signal: AbortSignal) =>
-      request === null
-        ? Promise.resolve(undefined)
-        : api
-            .aggregated({ ...request, apiKey, apiKeyLimit: 1, signal })
-            .then((response) => keyDetailFromResponse(response, apiKey, teamList)),
+    async (apiKey: string, signal: AbortSignal) => {
+      if (request === null) return undefined;
+      const detailRequest = { ...request, apiKey, apiKeyLimit: 1, signal };
+      const response = await api.aggregated(detailRequest);
+      return keyDetailFromResponse(response, apiKey, teamList);
+    },
     [api, request, teamList],
   );
 

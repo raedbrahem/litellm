@@ -468,12 +468,12 @@ const UsagePage: React.FC<UsagePageProps> = ({ teams, organizations, teamsLoadin
     [dailyActivityRequest],
   );
   const fetchKeyDetail = useCallback(
-    (apiKey: string, signal: AbortSignal) =>
-      dailyActivityRequest === null
-        ? Promise.resolve(undefined)
-        : ENTITY_API.user
-            .aggregated({ ...dailyActivityRequest, apiKey, apiKeyLimit: 1, signal })
-            .then((response) => keyDetailFromResponse(response, apiKey, teams)),
+    async (apiKey: string, signal: AbortSignal) => {
+      if (dailyActivityRequest === null) return undefined;
+      const detailRequest = { ...dailyActivityRequest, apiKey, apiKeyLimit: 1, signal };
+      const response = await ENTITY_API.user.aggregated(detailRequest);
+      return keyDetailFromResponse(response, apiKey, teams);
+    },
     [dailyActivityRequest, teams],
   );
 

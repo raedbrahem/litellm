@@ -203,7 +203,7 @@ const EntityUsage: React.FC<EntityUsageProps> = ({
     errorMessage,
     reload,
   } = useAggregatedDailyActivity({
-    fetch: () => api.aggregated(request as DailyActivityRequest),
+    fetch: (signal) => api.aggregated({ ...(request as DailyActivityRequest), signal }),
     enabled: enabled && request !== null,
     deps: [entityType, accessToken, startTime, endTime, selectedTags],
   });
@@ -224,7 +224,7 @@ const EntityUsage: React.FC<EntityUsageProps> = ({
     errorMessage: agentErrorMessage,
     reload: reloadAgent,
   } = useAggregatedDailyActivity({
-    fetch: () => ENTITY_API.agent.aggregated(agentRequest as DailyActivityRequest),
+    fetch: (signal) => ENTITY_API.agent.aggregated({ ...(agentRequest as DailyActivityRequest), signal }),
     enabled: enabled && showAgentBreakdown && agentRequest !== null,
     deps: [accessToken, startTime, endTime, showAgentBreakdown],
   });

@@ -281,7 +281,7 @@ const UsagePage: React.FC<UsagePageProps> = ({ teams, organizations, teamsLoadin
     errorMessage: aggregatedError,
     reload: reloadAggregated,
   } = useAggregatedDailyActivity({
-    fetch: () => ENTITY_API.user.aggregated(dailyActivityRequest as DailyActivityRequest),
+    fetch: (signal) => ENTITY_API.user.aggregated({ ...(dailyActivityRequest as DailyActivityRequest), signal }),
     enabled: dailyActivityRequest !== null && !reconciliationSelected,
     deps: [accessToken, startTime, endTime, effectiveUserId],
   });
@@ -296,7 +296,7 @@ const UsagePage: React.FC<UsagePageProps> = ({ teams, organizations, teamsLoadin
     [accessToken, startTime, endTime],
   );
   const { data: tagDailyRaw, loading: tagDailyLoading } = useAggregatedDailyActivity({
-    fetch: () => ENTITY_API.tag.aggregated(tagDailyRequest as DailyActivityRequest),
+    fetch: (signal) => ENTITY_API.tag.aggregated({ ...(tagDailyRequest as DailyActivityRequest), signal }),
     enabled: tagDailyRequest !== null && needsAgentSummary,
     deps: [accessToken, startTime, endTime, needsAgentSummary],
   });
